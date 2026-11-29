@@ -5,7 +5,6 @@ import java.awt.Font;
 import javax.swing.JFrame;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
-
 import src.ui.DashboardPanel;
 import src.ui.DuplicatePanel;
 import src.ui.SimilarPanel;
@@ -26,15 +25,12 @@ public class Main extends JFrame {
         setLocationRelativeTo(null);
 
         tabbedPane = new JTabbedPane();
-
-        tabbedPane.setFont(
-            new Font("Segoe UI", Font.BOLD, 14)
-        );
+        tabbedPane.setFont(new Font("Segoe UI", Font.BOLD, 14));
 
         // Membuat halaman
-        DashboardPanel dashboard = new DashboardPanel();
-        DuplicatePanel duplicate = new DuplicatePanel();
         SimilarPanel similar = new SimilarPanel();
+        DashboardPanel dashboard = new DashboardPanel(similar, tabbedPane);
+        DuplicatePanel duplicate = new DuplicatePanel();
 
         // Menambahkan halaman ke navigasi
         tabbedPane.addTab("Dashboard", dashboard);
@@ -45,10 +41,8 @@ public class Main extends JFrame {
     }
 
     public static void main(String[] args) {
-
         SwingUtilities.invokeLater(() -> {
             new Main().setVisible(true);
         });
-
     }
 }

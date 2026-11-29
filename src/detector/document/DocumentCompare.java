@@ -2,7 +2,6 @@ package src.detector.document;
 
 import java.util.ArrayList;
 import java.util.List;
-
 import src.model.DocumentData;
 
 public class DocumentCompare extends Thread {
