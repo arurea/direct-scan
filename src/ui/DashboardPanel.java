@@ -31,9 +31,6 @@ import src.scanner.DirectoryScannerSerial;
 
 public class DashboardPanel extends JPanel {
 
-    // Jumlah potongan pie chart; sisanya digabung menjadi "Lainnya".
-    private static final int MAX_PIE_SLICES = 8;
-
     private JLabel labelFolder;
     private JButton btnScan;
     private JButton btnMulaiScan;
@@ -281,39 +278,134 @@ public class DashboardPanel extends JPanel {
         List<Map.Entry<String, Integer>> entries =
             new ArrayList<>(stats.getExtensionCounts().entrySet());
 
-        // Urutkan dari jumlah file terbanyak.
+        // Urutkan tabel berdasarkan jumlah file terbanyak.
         entries.sort((a, b) -> {
             int byCount = Integer.compare(b.getValue(), a.getValue());
             return byCount != 0 ? byCount : a.getKey().compareTo(b.getKey());
         });
 
+        // Pie chart menggabungkan ekstensi yang termasuk jenis file sama.
+        Map<String, Integer> categoryCounts = new java.util.LinkedHashMap<>();
+
+        for (Map.Entry<String, Integer> entry : entries) {
+            String category = getFileCategory(entry.getKey());
+            int current = categoryCounts.containsKey(category)
+                ? categoryCounts.get(category) : 0;
+            categoryCounts.put(category, current + entry.getValue());
+        }
+
+        // Urutkan kelompok pada pie chart dari jumlah terbesar.
+        List<Map.Entry<String, Integer>> categories =
+            new ArrayList<>(categoryCounts.entrySet());
+        categories.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
+
+        for (Map.Entry<String, Integer> category : categories) {
+            pieDataset.setValue(category.getKey(), category.getValue());
+        }
+
+        // Tabel tetap menampilkan rincian berdasarkan ekstensi file.
         int total = stats.getTotalFiles();
-        int other = 0;
 
-        for (int i = 0; i < entries.size(); i++) {
-
-            Map.Entry<String, Integer> entry = entries.get(i);
+        for (Map.Entry<String, Integer> entry : entries) {
             String label = displayName(entry.getKey());
             int count = entry.getValue();
-
-            if (i < MAX_PIE_SLICES) {
-                pieDataset.setValue(label, count);
-            } else {
-                other += count;
-            }
-
             long size = stats.getExtensionSizes().get(entry.getKey());
+            double percentage = total == 0 ? 0 : count * 100.0 / total;
 
             tableModel.addRow(new Object[] {
                 label,
                 count,
                 FormatUtil.formatSize(size),
-                String.format("%.1f%%", count * 100.0 / total)
+                String.format("%.1f%%", percentage)
             });
         }
+    }
 
-        if (other > 0) {
-            pieDataset.setValue("Lainnya", other);
+    // Mengelompokkan ekstensi berdasarkan jenis file untuk Pie Chart.
+    private String getFileCategory(String extension) {
+
+        switch (extension.toLowerCase()) {
+            // Gambar
+            case ".jpg":
+            case ".jpeg":
+            case ".png":
+            case ".bmp":
+            case ".gif":
+            case ".webp":
+            case ".tif":
+            case ".tiff":
+            case ".svg":
+            case ".ico":
+                return "Gambar";
+
+            // Dokumen dan lembar kerja
+            case ".pdf":
+            case ".doc":
+            case ".docx":
+            case ".txt":
+            case ".rtf":
+            case ".odt":
+            case ".xls":
+            case ".xlsx":
+            case ".csv":
+            case ".ppt":
+            case ".pptx":
+            case ".odp":
+                return "Dokumen";
+
+            // Video
+            case ".mp4":
+            case ".mkv":
+            case ".avi":
+            case ".mov":
+            case ".wmv":
+            case ".flv":
+            case ".webm":
+            case ".mpeg":
+            case ".mpg":
+                return "Video";
+
+            // Audio
+            case ".mp3":
+            case ".wav":
+            case ".flac":
+            case ".aac":
+            case ".ogg":
+            case ".wma":
+            case ".m4a":
+                return "Audio";
+
+            // Arsip / file kompresi
+            case ".zip":
+            case ".rar":
+            case ".7z":
+            case ".tar":
+            case ".gz":
+            case ".bz2":
+            case ".xz":
+                return "Arsip";
+
+            // Program, library, dan script
+            case ".exe":
+            case ".dll":
+            case ".jar":
+            case ".bat":
+            case ".cmd":
+            case ".msi":
+            case ".apk":
+            case ".app":
+            case ".sh":
+                return "Program";
+
+            // Font
+            case ".ttf":
+            case ".otf":
+            case ".woff":
+            case ".woff2":
+                return "Font";
+
+            default:
+                return "Lainnya";
         }
     }
 

@@ -13,8 +13,8 @@ import java.util.Map;
 public class ImageSimilarParallel {
 
     // Pengaturan jumlah Thread
-    private static final int PHASH_THREAD = 8;
-    private static final int COMPARE_THREAD = 8;
+    private static final int PHASH_THREAD = 16;
+    private static final int COMPARE_THREAD = 16;
 
     private static final int SIMILARITY_LIMIT = 15;
 
