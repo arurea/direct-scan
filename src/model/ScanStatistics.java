@@ -6,10 +6,8 @@ import java.util.List;
 import java.util.Map;
 
 
-/**
- * Menyimpan ringkasan statistik dari kumpulan file
- * yang telah dipindai.
- */
+// Menyimpan file untuk statistik
+
 public class ScanStatistics {
 
     private final int totalFiles;

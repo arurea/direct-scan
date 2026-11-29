@@ -6,9 +6,9 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * Menyimpan metadata dasar dari sebuah file.
- */
+
+// Menyimpan metadata dari file
+
 public class FileMetadata {
 
     private static final Set<String> IMAGE_EXTENSIONS = new HashSet<>(Arrays.asList(
