@@ -1,27 +1,17 @@
-
 package src.detector.duplicate;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import src.model.FileMetadata;
 
 /**
  * Mendeteksi file duplikat menggunakan SHA-256
- * dengan proses perhitungan hash secara paralel.
+ * dengan perhitungan hash dibagi ke beberapa Thread.
  */
 public class DuplicateDetectorParallel {
 
@@ -58,133 +48,82 @@ public class DuplicateDetectorParallel {
             ).add(file);
         }
 
-        // Tahap 2: Siapkan pekerjaan hashing.
-        ExecutorService executor =
-                Executors.newFixedThreadPool(threadCount);
+        // Tahap 2: Kumpulkan kandidat (file yang ukurannya
+        // dimiliki minimal satu file lain).
+        List<FileMetadata> candidates = new ArrayList<>();
 
-        List<Future<HashResult>> futures =
+        for (List<FileMetadata> group : sizeGroups.values()) {
+            if (group.size() >= 2) {
+                candidates.addAll(group);
+            }
+        }
+
+        List<List<FileMetadata>> duplicateGroups =
                 new ArrayList<>();
 
-        try {
-            for (List<FileMetadata> group : sizeGroups.values()) {
-
-                if (group.size() < 2) {
-                    continue;
-                }
-
-                for (FileMetadata file : group) {
-
-                    Callable<HashResult> task = () -> {
-                        String hash = calculateHash(file);
-                        return new HashResult(hash, file);
-                    };
-
-                    futures.add(executor.submit(task));
-                }
-            }
-
-            // Tahap 3: Kumpulkan hasil hashing.
-            Map<String, List<FileMetadata>> hashGroups =
-                    new LinkedHashMap<>();
-
-            for (Future<HashResult> future : futures) {
-
-                HashResult result = future.get();
-
-                hashGroups.computeIfAbsent(
-                        result.getHash(),
-                        key -> new ArrayList<>()
-                ).add(result.getFile());
-            }
-
-            // Tahap 4: Ambil kelompok file duplikat.
-            List<List<FileMetadata>> duplicateGroups =
-                    new ArrayList<>();
-
-            for (List<FileMetadata> group :
-                    hashGroups.values()) {
-
-                if (group.size() > 1) {
-                    duplicateGroups.add(group);
-                }
-            }
-
+        if (candidates.isEmpty()) {
             return duplicateGroups;
+        }
 
+        // Tahap 3: Hitung hash kandidat secara paralel.
+        String[] hashes = new String[candidates.size()];
+        AtomicInteger nextIndex = new AtomicInteger(0);
+
+        int workerCount = Math.min(threadCount, candidates.size());
+
+        DuplicateHashWorker[] workers =
+                new DuplicateHashWorker[workerCount];
+
+        for (int i = 0; i < workerCount; i++) {
+            workers[i] = new DuplicateHashWorker(
+                    candidates, hashes, nextIndex
+            );
+            workers[i].start();
+        }
+
+        try {
+            for (DuplicateHashWorker worker : workers) {
+                worker.join();
+            }
         } catch (InterruptedException e) {
+
+            for (DuplicateHashWorker worker : workers) {
+                worker.interrupt();
+            }
 
             Thread.currentThread().interrupt();
 
             throw new IOException(
                     "Proses deteksi duplikat terganggu.", e
             );
+        }
 
-        } catch (ExecutionException e) {
-
-            Throwable cause = e.getCause();
-
-            if (cause instanceof IOException) {
-                throw (IOException) cause;
+        for (DuplicateHashWorker worker : workers) {
+            if (worker.getError() != null) {
+                throw worker.getError();
             }
-
-            throw new IOException(
-                    "Terjadi kesalahan saat menghitung hash.", cause
-            );
-
-        } finally {
-            executor.shutdownNow();
         }
-    }
 
-    private String calculateHash(FileMetadata metadata)
-            throws IOException {
+        // Tahap 4: Kelompokkan berdasarkan hash.
+        Map<String, List<FileMetadata>> hashGroups =
+                new LinkedHashMap<>();
 
-        try {
-            MessageDigest digest =
-                    MessageDigest.getInstance("SHA-256");
+        for (int i = 0; i < candidates.size(); i++) {
 
-            try (InputStream input =
-                    Files.newInputStream(metadata.getFile().toPath())) {
+            hashGroups.computeIfAbsent(
+                    hashes[i],
+                    key -> new ArrayList<>()
+            ).add(candidates.get(i));
+        }
 
-                byte[] buffer = new byte[8192];
-                int bytesRead;
+        // Tahap 5: Ambil kelompok dengan hash sama.
+        for (List<FileMetadata> group : hashGroups.values()) {
 
-                while ((bytesRead = input.read(buffer)) != -1) {
-                    digest.update(buffer, 0, bytesRead);
-                }
+            if (group.size() > 1) {
+                duplicateGroups.add(group);
             }
-
-            return Base64.getEncoder().encodeToString(
-                    digest.digest()
-            );
-
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(
-                    "Algoritma SHA-256 tidak tersedia.", e
-            );
-        }
-    }
-
-    /**
-     * Menyimpan hasil hashing dari satu file.
-     */
-    private static class HashResult {
-
-        private final String hash;
-        private final FileMetadata file;
-
-        public HashResult(String hash, FileMetadata file) {
-            this.hash = hash;
-            this.file = file;
         }
 
-        public String getHash() {
-            return hash;
-        }
-
-        public FileMetadata getFile() {
-            return file;
-        }
+        return duplicateGroups;
     }
 }
-

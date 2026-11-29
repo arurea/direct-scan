@@ -14,12 +14,18 @@ public class ImageSimilarParallel {
 
     private static final int SIMILARITY_LIMIT = 15;
 
+    // Hanya membaca gambar di level folder yang dipilih (tidak rekursif).
     public ScanResult scanFolder(File folder)
             throws InterruptedException {
 
-        long startTime = System.nanoTime();
+        return scanFiles(getImageFiles(folder));
+    }
 
-        List<File> imageFiles = getImageFiles(folder);
+    // Memproses daftar gambar yang sudah dikumpulkan scanner (rekursif).
+    public ScanResult scanFiles(List<File> imageFiles)
+            throws InterruptedException {
+
+        long startTime = System.nanoTime();
 
         if (imageFiles.isEmpty()) {
             return new ScanResult(

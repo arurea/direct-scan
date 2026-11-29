@@ -4,18 +4,26 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
-import java.util.List;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Phaser;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import src.model.FileMetadata;
 
 /**
  * Melakukan scanning direktori secara paralel
- * menggunakan beberapa thread.
+ * menggunakan beberapa Thread biasa.
+ *
+ * Cara kerja:
+ * - Semua folder yang menunggu diproses disimpan dalam satu antrian bersama.
+ * - Setiap worker mengambil satu folder, membaca isinya, lalu memasukkan
+ *   subfolder yang ditemukan kembali ke antrian.
+ * - Counter "unfinished" menghitung folder yang belum selesai diproses.
+ *   Jika counter = 0 dan antrian kosong, berarti seluruh pohon folder selesai.
  */
 public class DirectoryScannerParallel {
 
@@ -41,71 +49,135 @@ public class DirectoryScannerParallel {
             );
         }
 
-        ExecutorService executor =
-                Executors.newFixedThreadPool(threadCount);
+        LinkedBlockingQueue<File> pendingFolders =
+                new LinkedBlockingQueue<>();
 
         ConcurrentLinkedQueue<FileMetadata> results =
                 new ConcurrentLinkedQueue<>();
 
-        Phaser phaser = new Phaser(1);
+        // Folder root dihitung sebagai 1 pekerjaan yang belum selesai.
+        AtomicInteger unfinished = new AtomicInteger(1);
+        pendingFolders.add(folder);
 
-        try {
-            submitDirectory(folder, executor, phaser, results);
+        ScanWorker[] workers = new ScanWorker[threadCount];
 
-            // Menunggu seluruh pekerjaan selesai.
-            phaser.arriveAndAwaitAdvance();
-
-        } finally {
-            executor.shutdown();
+        for (int i = 0; i < threadCount; i++) {
+            workers[i] = new ScanWorker(
+                    pendingFolders, unfinished, results
+            );
+            workers[i].start();
         }
 
-        return new ArrayList<>(results);
+        try {
+            for (ScanWorker worker : workers) {
+                worker.join();
+            }
+        } catch (InterruptedException e) {
+            for (ScanWorker worker : workers) {
+                worker.interrupt();
+            }
+            Thread.currentThread().interrupt();
+            throw new IOException("Proses scanning terganggu.", e);
+        }
+
+        List<FileMetadata> list = new ArrayList<>(results);
+
+        // Urutan hasil antar-thread tidak pasti, jadi diurutkan
+        // agar hasilnya stabil dan mudah dibandingkan dengan versi serial.
+        list.sort(Comparator.comparing(
+                (FileMetadata m) -> m.getFile().getPath()
+        ));
+
+        return list;
     }
 
-    private void submitDirectory(
-            File directory,
-            ExecutorService executor,
-            Phaser phaser,
-            ConcurrentLinkedQueue<FileMetadata> results) {
+    /**
+     * Worker yang mengambil folder dari antrian bersama
+     * dan memprosesnya sampai seluruh pekerjaan selesai.
+     */
+    private static class ScanWorker extends Thread {
 
-        phaser.register();
+        private final LinkedBlockingQueue<File> pendingFolders;
+        private final AtomicInteger unfinished;
+        private final ConcurrentLinkedQueue<FileMetadata> results;
 
-        executor.submit(() -> {
+        ScanWorker(
+                LinkedBlockingQueue<File> pendingFolders,
+                AtomicInteger unfinished,
+                ConcurrentLinkedQueue<FileMetadata> results) {
 
-            try {
-                File[] contents = directory.listFiles();
+            this.pendingFolders = pendingFolders;
+            this.unfinished = unfinished;
+            this.results = results;
+        }
 
-                if (contents == null) {
-                    System.err.println(
-                            "Tidak dapat mengakses: " + directory
+        @Override
+        public void run() {
+
+            while (true) {
+
+                File folder;
+
+                try {
+                    folder = pendingFolders.poll(
+                            20, TimeUnit.MILLISECONDS
                     );
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
                     return;
                 }
 
-                for (File item : contents) {
-
-                    if (Files.isRegularFile(
-                            item.toPath(),
-                            LinkOption.NOFOLLOW_LINKS)) {
-
-                        results.add(new FileMetadata(item));
-
-                    } else if (Files.isDirectory(
-                            item.toPath(),
-                            LinkOption.NOFOLLOW_LINKS)) {
-
-                        submitDirectory(
-                                item,
-                                executor,
-                                phaser,
-                                results
-                        );
+                if (folder == null) {
+                    // Antrian kosong. Selesai hanya jika tidak ada
+                    // worker lain yang masih memproses folder.
+                    if (unfinished.get() == 0) {
+                        return;
                     }
+                    continue;
                 }
 
-            } finally {
-                phaser.arriveAndDeregister();
+                try {
+                    scanOneFolder(folder);
+                } finally {
+                    unfinished.decrementAndGet();
+                }
             }
-        });
+        }
+
+        private void scanOneFolder(File directory) {
+
+            File[] contents = directory.listFiles();
+
+            if (contents == null) {
+                System.err.println(
+                        "Tidak dapat mengakses: " + directory
+                );
+                return;
+            }
+
+            for (File item : contents) {
+
+                if (Files.isRegularFile(
+                        item.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+
+                    try {
+                        results.add(new FileMetadata(item));
+                    } catch (IllegalArgumentException e) {
+                        // File hilang/berubah saat proses scanning.
+                        System.err.println(
+                                "File dilewati: " + item
+                        );
+                    }
+
+                } else if (Files.isDirectory(
+                        item.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+
+                    // Naikkan counter SEBELUM folder induk dinyatakan
+                    // selesai, supaya counter tidak turun ke 0 terlalu cepat.
+                    unfinished.incrementAndGet();
+                    pendingFolders.add(item);
+                }
+            }
+        }
     }
 }

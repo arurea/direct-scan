@@ -3,16 +3,11 @@ package src.detector.document;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import src.model.DocumentData;
 import src.model.FileMetadata;
@@ -51,50 +46,32 @@ public class DocumentSimilarParallel {
             }
         }
 
-        List<DocumentData> documents =
-                new ArrayList<>();
-
         // Tahap 1: Membaca dokumen secara paralel.
-        ExecutorService executor =
-                Executors.newFixedThreadPool(threadCount);
+        DocumentData[] loaded = new DocumentData[textFiles.size()];
+        AtomicInteger nextIndex = new AtomicInteger(0);
 
-        List<Future<DocumentData>> futures =
-                new ArrayList<>();
+        int readerCount = Math.min(threadCount, textFiles.size());
 
-        try {
-            for (FileMetadata metadata : textFiles) {
+        DocumentReadWorker[] readers =
+                new DocumentReadWorker[readerCount];
 
-                futures.add(executor.submit(() -> {
+        for (int i = 0; i < readerCount; i++) {
+            readers[i] = new DocumentReadWorker(
+                    textFiles, loaded, nextIndex
+            );
+            readers[i].start();
+        }
 
-                    String content = Files.readString(
-                            metadata.getFile().toPath(),
-                            StandardCharsets.UTF_8
-                    );
+        for (DocumentReadWorker reader : readers) {
+            reader.join();
+        }
 
-                    return new DocumentData(
-                            metadata.getFile(), content
-                    );
-                }));
+        List<DocumentData> documents = new ArrayList<>();
+
+        for (DocumentData item : loaded) {
+            if (item != null) {
+                documents.add(item);
             }
-
-            for (Future<DocumentData> future : futures) {
-
-                try {
-                    documents.add(future.get());
-
-                } catch (ExecutionException e) {
-
-                    Throwable cause = e.getCause();
-
-                    System.err.println(
-                            "Gagal membaca dokumen: "
-                            + cause.getMessage()
-                    );
-                }
-            }
-
-        } finally {
-            executor.shutdown();
         }
 
         // Tahap 2: Membandingkan dokumen secara paralel.

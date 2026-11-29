@@ -17,11 +17,15 @@ public class ImageSimilarSerial {
 
     private static final int SIMILARITY_LIMIT = 15;
 
+    // Hanya membaca gambar di level folder yang dipilih (tidak rekursif).
     public ScanResult scanFolder(File folder) {
+        return scanFiles(getImageFiles(folder));
+    }
+
+    // Memproses daftar gambar yang sudah dikumpulkan scanner (rekursif).
+    public ScanResult scanFiles(List<File> imageFiles) {
 
         long startTime = System.nanoTime();
-
-        List<File> imageFiles = getImageFiles(folder);
 
         List<ImageData> images = new ArrayList<>();
 

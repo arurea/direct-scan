@@ -15,6 +15,7 @@ public class ScanStatistics {
     private final int totalDocuments;
     private final long totalSizeBytes;
     private final Map<String, Integer> extensionCounts;
+    private final Map<String, Long> extensionSizes;
 
     public ScanStatistics(List<FileMetadata> files) {
 
@@ -29,6 +30,7 @@ public class ScanStatistics {
         long sizeTotal = 0;
 
         Map<String, Integer> extensions = new LinkedHashMap<>();
+        Map<String, Long> sizes = new LinkedHashMap<>();
 
         for (FileMetadata metadata : files) {
 
@@ -55,6 +57,12 @@ public class ScanStatistics {
                     : 0;
 
             extensions.put(extension, currentCount + 1);
+
+            long currentSize = sizes.containsKey(extension)
+                    ? sizes.get(extension)
+                    : 0L;
+
+            sizes.put(extension, currentSize + metadata.getSizeBytes());
         }
 
         this.totalFiles = fileCount;
@@ -63,6 +71,7 @@ public class ScanStatistics {
         this.totalSizeBytes = sizeTotal;
 
         this.extensionCounts = Collections.unmodifiableMap(extensions);
+        this.extensionSizes = Collections.unmodifiableMap(sizes);
     }
 
     public int getTotalFiles() {
@@ -83,5 +92,10 @@ public class ScanStatistics {
 
     public Map<String, Integer> getExtensionCounts() {
         return extensionCounts;
+    }
+
+    // Total ukuran (byte) untuk setiap ekstensi.
+    public Map<String, Long> getExtensionSizes() {
+        return extensionSizes;
     }
 }

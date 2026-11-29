@@ -19,8 +19,8 @@ public class Main extends JFrame {
 
     private void initComponents() {
 
-        setTitle("File Analyzer");
-        setSize(1100, 700);
+        setTitle("Direct Scan");
+        setSize(1100, 760);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -28,9 +28,20 @@ public class Main extends JFrame {
         tabbedPane.setFont(new Font("Segoe UI", Font.BOLD, 14));
 
         // Membuat halaman
-        SimilarPanel similar = new SimilarPanel();
-        DashboardPanel dashboard = new DashboardPanel(similar, tabbedPane);
         DuplicatePanel duplicate = new DuplicatePanel();
+        SimilarPanel similar = new SimilarPanel();
+        DashboardPanel dashboard = new DashboardPanel(duplicate, similar);
+
+        // Jika file dihapus di satu tab, tab lain ikut diperbarui
+        // dan dashboard diberi tahu bahwa statistiknya sudah usang.
+        duplicate.setOnFilesDeleted(files -> {
+            similar.pruneFiles(files);
+            dashboard.markStale();
+        });
+        similar.setOnFilesDeleted(files -> {
+            duplicate.pruneFiles(files);
+            dashboard.markStale();
+        });
 
         // Menambahkan halaman ke navigasi
         tabbedPane.addTab("Dashboard", dashboard);
