@@ -9,7 +9,6 @@ import java.util.Set;
 import java.util.function.Consumer;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-
 import src.model.FileMetadata;
 
 public class DuplicatePanel extends JPanel {
@@ -42,15 +41,15 @@ public class DuplicatePanel extends JPanel {
         setLayout(new BorderLayout(15, 15));
         setBorder(new EmptyBorder(25, 30, 25, 30));
 
-        JLabel title = new JLabel("File Duplikat");
+        JLabel title = new JLabel("Duplicate Files");
         title.setFont(new Font("Segoe UI", Font.BOLD, 26));
 
         JLabel description = new JLabel(
-            "Daftar file yang teridentifikasi sebagai duplikat."
+            "Beberapa file yang terdeteksi duplikat."
         );
         description.setFont(new Font("Segoe UI", Font.PLAIN, 14));
 
-        summaryLabel = new JLabel("Belum ada hasil pemindaian.");
+        summaryLabel = new JLabel("Belum ada file yang di-scan.");
         summaryLabel.setFont(new Font("Segoe UI", Font.PLAIN, 13));
 
         JPanel header = new JPanel();
@@ -62,16 +61,16 @@ public class DuplicatePanel extends JPanel {
         header.add(summaryLabel);
 
         // Toolbar aksi hapus
-        btnAutoSelect = new JButton("Pilih Otomatis");
+        btnAutoSelect = new JButton("Auto Select");
         btnAutoSelect.setToolTipText(
             "Pilih semua file kecuali file pertama di setiap kelompok"
         );
         btnAutoSelect.addActionListener(e -> autoSelect());
 
-        btnClearSelection = new JButton("Batal Pilih");
+        btnClearSelection = new JButton("Clear Selection");
         btnClearSelection.addActionListener(e -> clearSelection());
 
-        btnDelete = new JButton("Hapus Terpilih");
+        btnDelete = new JButton("Delete");
         btnDelete.addActionListener(e -> deleteSelected());
 
         selectionLabel = new JLabel("Dipilih: 0 file");
@@ -145,7 +144,7 @@ public class DuplicatePanel extends JPanel {
             showEmptyMessage(
                 hasResult
                     ? "Tidak ditemukan file duplikat."
-                    : "Belum ada hasil pemindaian."
+                    : "Belum ada hasil."
             );
         } else {
             for (int i = 0; i < groups.size(); i++) {
@@ -243,7 +242,7 @@ public class DuplicatePanel extends JPanel {
     private void updateSummary() {
 
         if (!hasResult) {
-            summaryLabel.setText("Belum ada hasil pemindaian.");
+            summaryLabel.setText("Belum ada file yang di-scan.");
             return;
         }
 

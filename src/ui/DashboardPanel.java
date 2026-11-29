@@ -59,7 +59,7 @@ public class DashboardPanel extends JPanel {
     // Status
     private JLabel statusLabel;
     private JProgressBar progressBar;
-    private String lastStatus = "Siap. Pilih folder lalu klik MULAI SCAN.";
+    private String lastStatus = "Pilih folder dan klik tombol 'Scan'.";
 
     private final DuplicatePanel duplicatePanel;
     private final SimilarPanel similarPanel;
@@ -82,7 +82,7 @@ public class DashboardPanel extends JPanel {
         title.setFont(new Font("Segoe UI", Font.BOLD, 26));
 
         JLabel subtitle = new JLabel(
-            "Analisis file dan temukan file duplikat maupun serupa."
+            "Pindai dan temukan file duplikat serta gambar serupa."
         );
 
         subtitle.setFont(new Font("Segoe UI", Font.PLAIN, 14));
@@ -97,7 +97,7 @@ public class DashboardPanel extends JPanel {
         JPanel folderPanel = new JPanel(new BorderLayout(12, 14));
         folderPanel.setBorder(
             BorderFactory.createCompoundBorder(
-                BorderFactory.createTitledBorder("Pemindaian Folder"),
+                BorderFactory.createTitledBorder("Scan Folder"),
                 new EmptyBorder(10, 15, 10, 15)
             )
         );
@@ -108,13 +108,13 @@ public class DashboardPanel extends JPanel {
         folderPanel.add(labelFolder, BorderLayout.NORTH);
 
         // Tombol pemilihan folder
-        btnScan = new JButton("PILIH FOLDER");
+        btnScan = new JButton("Select a folder");
         btnScan.setFont(new Font("Segoe UI", Font.BOLD, 13));
         btnScan.setPreferredSize(new Dimension(160, 36));
         btnScan.addActionListener(e -> pilihFolder());
 
         // Tombol mulai scan
-        btnMulaiScan = new JButton("MULAI SCAN");
+        btnMulaiScan = new JButton("Scan");
         btnMulaiScan.setFont(new Font("Segoe UI", Font.BOLD, 13));
         btnMulaiScan.setPreferredSize(new Dimension(160, 36));
         btnMulaiScan.addActionListener(e -> mulaiScan());
@@ -160,7 +160,7 @@ public class DashboardPanel extends JPanel {
         statistics.add(createStatCard(
             "Kelompok Duplikat", valueDuplicates, subDuplicates));
         statistics.add(createStatCard(
-            "Kelompok Gambar Mirip", valueSimilar, subSimilar));
+            "Kelompok Gambar Serupa", valueSimilar, subSimilar));
 
         folderPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
         statistics.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -279,7 +279,7 @@ public class DashboardPanel extends JPanel {
 
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(
-            BorderFactory.createTitledBorder("Statistik per Tipe File")
+            BorderFactory.createTitledBorder("Statistik File")
         );
 
         JPanel wrapper = new JPanel(new BorderLayout());
@@ -446,7 +446,7 @@ public class DashboardPanel extends JPanel {
 
         JFileChooser chooser = new JFileChooser();
 
-        chooser.setDialogTitle("Pilih Folder untuk Pemindaian");
+        chooser.setDialogTitle("Pilih Folder");
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         chooser.setAcceptAllFileFilterUsed(false);
 
