@@ -1,16 +1,27 @@
-package scanner;
+package src.scanner;
+
+import src.model.ImageData;
+import src.detector.ImageHash;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class CompareWorker extends Thread {
+
     private final List<ImageData> images;
     private final int start;
     private final int end;
     private final int similarityLimit;
-    private final List<int[]> similarPairs = new ArrayList<>();
 
-    public CompareWorker(List<ImageData> images, int start, int end, int similarityLimit) {
+    private final List<int[]> similarPairs =
+            new ArrayList<>();
+
+    public CompareWorker(
+            List<ImageData> images,
+            int start,
+            int end,
+            int similarityLimit) {
+
         this.images = images;
         this.start = start;
         this.end = end;
@@ -19,11 +30,22 @@ public class CompareWorker extends Thread {
 
     @Override
     public void run() {
+
         for (int i = start; i < end; i++) {
-            long firstHash = images.get(i).getPerceptualHash();
+
+            long firstHash =
+                    images.get(i).getPerceptualHash();
+
             for (int j = i + 1; j < images.size(); j++) {
-                int distance = ImageHash.hammingDistance(
-                        firstHash, images.get(j).getPerceptualHash());
+
+                long secondHash =
+                        images.get(j).getPerceptualHash();
+
+                int distance =
+                        ImageHash.hammingDistance(
+                                firstHash, secondHash
+                        );
+
                 if (distance <= similarityLimit) {
                     similarPairs.add(new int[]{i, j});
                 }
