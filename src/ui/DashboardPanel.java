@@ -679,7 +679,7 @@ public class DashboardPanel extends JPanel {
         btnMulaiScan.setEnabled(!scanning);
         btnScan.setEnabled(!scanning);
         comboMetode.setEnabled(!scanning);
-        btnMulaiScan.setText(scanning ? "MEMINDAI..." : "MULAI SCAN");
+        btnMulaiScan.setText(scanning ? "MEMINDAI..." : "Scan");
         progressBar.setVisible(scanning);
     }
 
