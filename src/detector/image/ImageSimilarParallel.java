@@ -1,5 +1,5 @@
 
-package src.scanner;
+package src.detector.image;
 
 import src.model.ImageData;
 import src.model.ScanResult;
@@ -131,15 +131,15 @@ public class ImageSimilarParallel {
 
         int workerCount = Math.min(threadCount, count - 1);
 
-        CompareWorker[] workers =
-                new CompareWorker[workerCount];
+        ImageCompare[] workers =
+                new ImageCompare[workerCount];
 
         for (int i = 0; i < workerCount; i++) {
 
             int from = i * count / workerCount;
             int to = (i + 1) * count / workerCount;
 
-            workers[i] = new CompareWorker(
+            workers[i] = new ImageCompare(
                     images,
                     from,
                     to,
@@ -155,7 +155,7 @@ public class ImageSimilarParallel {
             parent[i] = i;
         }
 
-        for (CompareWorker worker : workers) {
+        for (ImageCompare worker : workers) {
 
             worker.join();
 

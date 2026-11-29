@@ -1,4 +1,4 @@
-package src.scanner;
+package src.detector.image;
 
 import src.model.ImageData;
 import src.detector.ImageHash;
@@ -6,7 +6,7 @@ import src.detector.ImageHash;
 import java.util.ArrayList;
 import java.util.List;
 
-public class CompareWorker extends Thread {
+public class ImageCompare extends Thread {
 
     private final List<ImageData> images;
     private final int start;
@@ -16,7 +16,7 @@ public class CompareWorker extends Thread {
     private final List<int[]> similarPairs =
             new ArrayList<>();
 
-    public CompareWorker(
+    public ImageCompare(
             List<ImageData> images,
             int start,
             int end,

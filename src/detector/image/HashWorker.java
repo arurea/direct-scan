@@ -1,4 +1,4 @@
-package src.scanner;
+package src.detector.image;
 
 import src.model.ImageData;
 import src.detector.ImageHash;

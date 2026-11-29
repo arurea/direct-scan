@@ -1,4 +1,4 @@
-package detector;
+package src.detector;
 
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;

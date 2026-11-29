@@ -1,5 +1,5 @@
 
-package src.scanner;
+package src.detector.duplicate;
 
 import java.io.IOException;
 import java.io.InputStream;
