@@ -3,7 +3,9 @@ package src.ui;
 import java.awt.*;
 import java.io.File;
 import java.text.DecimalFormat;
+import java.text.AttributedString;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -16,6 +18,7 @@ import org.jfree.chart.ChartFactory;
 import org.jfree.chart.ChartPanel;
 import org.jfree.chart.JFreeChart;
 import org.jfree.chart.labels.StandardPieSectionLabelGenerator;
+import org.jfree.chart.labels.PieSectionLabelGenerator;
 import org.jfree.chart.plot.PiePlot;
 import org.jfree.data.general.DefaultPieDataset;
 
@@ -49,6 +52,8 @@ public class DashboardPanel extends JPanel {
 
     // Pie chart dan tabel tipe file
     private final DefaultPieDataset pieDataset = new DefaultPieDataset();
+    // Total ukuran file per kategori untuk ditampilkan pada legenda Pie Chart.
+    private final Map<String, Long> pieCategorySizes = new HashMap<>();
     private DefaultTableModel tableModel;
 
     // Status
@@ -198,7 +203,7 @@ public class DashboardPanel extends JPanel {
     private JPanel createChartPanel() {
 
         JFreeChart chart = ChartFactory.createPieChart(
-            "Distribusi Tipe File", pieDataset, true, true, false
+            "Distribusi Berdasarkan Ukuran File", pieDataset, true, true, false
         );
 
         chart.getTitle().setFont(new Font("Segoe UI", Font.BOLD, 15));
@@ -210,19 +215,31 @@ public class DashboardPanel extends JPanel {
         plot.setLabelFont(new Font("Segoe UI", Font.PLAIN, 11));
         plot.setNoDataMessage("Belum ada data");
 
-        // Label: nama tipe + persentase, mis. "JPG (23.5%)"
+        // Label: nama kategori + persentase berdasarkan total ukuran file.
         plot.setLabelGenerator(new StandardPieSectionLabelGenerator(
             "{0} ({2})",
             new DecimalFormat("0"),
             new DecimalFormat("0.0%")
         ));
 
-        // Legenda: nama tipe + jumlah file
-        plot.setLegendLabelGenerator(new StandardPieSectionLabelGenerator(
-            "{0}: {1} file",
-            new DecimalFormat("0"),
-            new DecimalFormat("0.0%")
-        ));
+        // Legenda bagian bawah: nama kategori + total ukuran file.
+        // Legenda menampilkan total ukuran file pada setiap kategori.
+        plot.setLegendLabelGenerator(new PieSectionLabelGenerator() {
+            @Override
+            public String generateSectionLabel(
+                    org.jfree.data.general.PieDataset dataset,
+                    Comparable key) {
+                Long size = pieCategorySizes.get(String.valueOf(key));
+                return key + ": " + FormatUtil.formatSize(size == null ? 0L : size);
+            }
+
+            @Override
+            public AttributedString generateAttributedSectionLabel(
+                    org.jfree.data.general.PieDataset dataset,
+                    Comparable key) {
+                return null;
+            }
+        });
 
         ChartPanel chartPanel = new ChartPanel(chart);
         chartPanel.setPreferredSize(new Dimension(420, 300));
@@ -273,6 +290,7 @@ public class DashboardPanel extends JPanel {
     private void updateStatistics(ScanStatistics stats) {
 
         pieDataset.clear();
+        pieCategorySizes.clear();
         tableModel.setRowCount(0);
 
         List<Map.Entry<String, Integer>> entries =
@@ -284,23 +302,29 @@ public class DashboardPanel extends JPanel {
             return byCount != 0 ? byCount : a.getKey().compareTo(b.getKey());
         });
 
-        // Pie chart menggabungkan ekstensi yang termasuk jenis file sama.
-        Map<String, Integer> categoryCounts = new java.util.LinkedHashMap<>();
-
+        // Gabungkan ukuran ekstensi berdasarkan kategori file.
+        // Nilai pada Pie Chart menggunakan total byte, bukan jumlah file.
         for (Map.Entry<String, Integer> entry : entries) {
             String category = getFileCategory(entry.getKey());
-            int current = categoryCounts.containsKey(category)
-                ? categoryCounts.get(category) : 0;
-            categoryCounts.put(category, current + entry.getValue());
+            Long extensionSize = stats.getExtensionSizes().get(entry.getKey());
+            long currentSize = pieCategorySizes.containsKey(category)
+                ? pieCategorySizes.get(category) : 0L;
+            pieCategorySizes.put(
+                category,
+                currentSize + (extensionSize == null ? 0L : extensionSize)
+            );
         }
 
-        // Urutkan kelompok pada pie chart dari jumlah terbesar.
-        List<Map.Entry<String, Integer>> categories =
-            new ArrayList<>(categoryCounts.entrySet());
-        categories.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
+        // Urutkan kategori berdasarkan total ukuran file terbesar.
+        List<Map.Entry<String, Long>> categories =
+            new ArrayList<>(pieCategorySizes.entrySet());
+        categories.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
 
-        for (Map.Entry<String, Integer> category : categories) {
-            pieDataset.setValue(category.getKey(), category.getValue());
+        for (Map.Entry<String, Long> category : categories) {
+            // Ukuran 0 byte tidak memiliki bagian yang dapat digambar pada pie.
+            if (category.getValue() > 0L) {
+                pieDataset.setValue(category.getKey(), category.getValue());
+            }
         }
 
         // Tabel tetap menampilkan rincian berdasarkan ekstensi file.
