@@ -2,15 +2,37 @@ package src.ui;
 
 import java.awt.*;
 import java.io.File;
+import java.text.DecimalFormat;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.DefaultTableModel;
 
-import src.detector.image.ImageSimilarSerial;
+import org.jfree.chart.ChartFactory;
+import org.jfree.chart.ChartPanel;
+import org.jfree.chart.JFreeChart;
+import org.jfree.chart.labels.StandardPieSectionLabelGenerator;
+import org.jfree.chart.plot.PiePlot;
+import org.jfree.data.general.DefaultPieDataset;
+
+import src.detector.duplicate.DuplicateDetectorParallel;
+import src.detector.duplicate.DuplicateDetectorSerial;
 import src.detector.image.ImageSimilarParallel;
+import src.detector.image.ImageSimilarSerial;
+import src.model.FileMetadata;
 import src.model.ScanResult;
+import src.model.ScanStatistics;
+import src.scanner.DirectoryScannerParallel;
+import src.scanner.DirectoryScannerSerial;
 
 public class DashboardPanel extends JPanel {
+
+    // Jumlah potongan pie chart; sisanya digabung menjadi "Lainnya".
+    private static final int MAX_PIE_SLICES = 8;
 
     private JLabel labelFolder;
     private JButton btnScan;
@@ -18,12 +40,34 @@ public class DashboardPanel extends JPanel {
     private JComboBox<String> comboMetode;
     private File selectedFolder;
 
-    private final SimilarPanel similarPanel;
-    private final JTabbedPane tabbedPane;
+    // Kartu statistik
+    private final JLabel valueTotalFiles = new JLabel("0");
+    private final JLabel subTotalFiles = new JLabel(" ");
+    private final JLabel valueTotalSize = new JLabel("0 B");
+    private final JLabel subTotalSize = new JLabel(" ");
+    private final JLabel valueDuplicates = new JLabel("0");
+    private final JLabel subDuplicates = new JLabel(" ");
+    private final JLabel valueSimilar = new JLabel("0");
+    private final JLabel subSimilar = new JLabel(" ");
 
-    public DashboardPanel(SimilarPanel similarPanel, JTabbedPane tabbedPane) {
+    // Pie chart dan tabel tipe file
+    private final DefaultPieDataset pieDataset = new DefaultPieDataset();
+    private DefaultTableModel tableModel;
+
+    // Status
+    private JLabel statusLabel;
+    private JProgressBar progressBar;
+    private String lastStatus = "Siap. Pilih folder lalu klik MULAI SCAN.";
+
+    private final DuplicatePanel duplicatePanel;
+    private final SimilarPanel similarPanel;
+
+    public DashboardPanel(
+            DuplicatePanel duplicatePanel,
+            SimilarPanel similarPanel) {
+
+        this.duplicatePanel = duplicatePanel;
         this.similarPanel = similarPanel;
-        this.tabbedPane = tabbedPane;
         initComponents();
     }
 
@@ -52,7 +96,7 @@ public class DashboardPanel extends JPanel {
         folderPanel.setBorder(
             BorderFactory.createCompoundBorder(
                 BorderFactory.createTitledBorder("Pemindaian Folder"),
-                new EmptyBorder(15, 15, 15, 15)
+                new EmptyBorder(10, 15, 10, 15)
             )
         );
 
@@ -104,22 +148,184 @@ public class DashboardPanel extends JPanel {
 
         folderPanel.add(actionPanel, BorderLayout.SOUTH);
 
-        // Panel statistik sementara
-        JPanel statistics = new JPanel(new GridLayout(1, 3, 15, 15));
+        // Kartu statistik
+        JPanel statistics = new JPanel(new GridLayout(1, 4, 15, 15));
 
-        statistics.add(createStatCard("Total File", "0"));
-        statistics.add(createStatCard("File Duplikat", "0"));
-        statistics.add(createStatCard("File Similar", "0"));
+        statistics.add(createStatCard(
+            "Total File", valueTotalFiles, subTotalFiles));
+        statistics.add(createStatCard(
+            "Total Ukuran", valueTotalSize, subTotalSize));
+        statistics.add(createStatCard(
+            "Kelompok Duplikat", valueDuplicates, subDuplicates));
+        statistics.add(createStatCard(
+            "Kelompok Gambar Mirip", valueSimilar, subSimilar));
 
-        JPanel content = new JPanel(new BorderLayout(15, 20));
-        content.add(folderPanel, BorderLayout.NORTH);
-        content.add(statistics, BorderLayout.CENTER);
+        folderPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        statistics.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JPanel top = new JPanel();
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        top.add(folderPanel);
+        top.add(Box.createVerticalStrut(15));
+        top.add(statistics);
+
+        // Pie chart + tabel tipe file
+        JPanel center = new JPanel(new GridLayout(1, 2, 15, 0));
+        center.add(createChartPanel());
+        center.add(createTablePanel());
+
+        // Status + progress bar
+        statusLabel = new JLabel(lastStatus);
+        statusLabel.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+
+        progressBar = new JProgressBar();
+        progressBar.setIndeterminate(true);
+        progressBar.setPreferredSize(new Dimension(180, 16));
+        progressBar.setVisible(false);
+
+        JPanel bottom = new JPanel(new BorderLayout(10, 0));
+        bottom.add(statusLabel, BorderLayout.CENTER);
+        bottom.add(progressBar, BorderLayout.EAST);
+
+        JPanel content = new JPanel(new BorderLayout(15, 15));
+        content.add(top, BorderLayout.NORTH);
+        content.add(center, BorderLayout.CENTER);
+        content.add(bottom, BorderLayout.SOUTH);
 
         add(header, BorderLayout.NORTH);
         add(content, BorderLayout.CENTER);
     }
 
-    // Memilih folder
+    // ---------- Pie chart & tabel ----------
+
+    private JPanel createChartPanel() {
+
+        JFreeChart chart = ChartFactory.createPieChart(
+            "Distribusi Tipe File", pieDataset, true, true, false
+        );
+
+        chart.getTitle().setFont(new Font("Segoe UI", Font.BOLD, 15));
+
+        PiePlot plot = (PiePlot) chart.getPlot();
+        plot.setBackgroundPaint(Color.WHITE);
+        plot.setOutlineVisible(false);
+        plot.setShadowPaint(null);
+        plot.setLabelFont(new Font("Segoe UI", Font.PLAIN, 11));
+        plot.setNoDataMessage("Belum ada data");
+
+        // Label: nama tipe + persentase, mis. "JPG (23.5%)"
+        plot.setLabelGenerator(new StandardPieSectionLabelGenerator(
+            "{0} ({2})",
+            new DecimalFormat("0"),
+            new DecimalFormat("0.0%")
+        ));
+
+        // Legenda: nama tipe + jumlah file
+        plot.setLegendLabelGenerator(new StandardPieSectionLabelGenerator(
+            "{0}: {1} file",
+            new DecimalFormat("0"),
+            new DecimalFormat("0.0%")
+        ));
+
+        ChartPanel chartPanel = new ChartPanel(chart);
+        chartPanel.setPreferredSize(new Dimension(420, 300));
+        chartPanel.setBorder(
+            BorderFactory.createLineBorder(Color.LIGHT_GRAY)
+        );
+
+        JPanel wrapper = new JPanel(new BorderLayout());
+        wrapper.add(chartPanel, BorderLayout.CENTER);
+        return wrapper;
+    }
+
+    private JPanel createTablePanel() {
+
+        tableModel = new DefaultTableModel(
+            new Object[] {"Tipe", "Jumlah", "Ukuran", "Persentase"}, 0
+        ) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+
+        JTable table = new JTable(tableModel);
+        table.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        table.setRowHeight(24);
+        table.getTableHeader().setFont(
+            new Font("Segoe UI", Font.BOLD, 13)
+        );
+
+        DefaultTableCellRenderer right = new DefaultTableCellRenderer();
+        right.setHorizontalAlignment(SwingConstants.RIGHT);
+
+        for (int i = 1; i < table.getColumnCount(); i++) {
+            table.getColumnModel().getColumn(i).setCellRenderer(right);
+        }
+
+        JScrollPane scroll = new JScrollPane(table);
+        scroll.setBorder(
+            BorderFactory.createTitledBorder("Statistik per Tipe File")
+        );
+
+        JPanel wrapper = new JPanel(new BorderLayout());
+        wrapper.add(scroll, BorderLayout.CENTER);
+        return wrapper;
+    }
+
+    private void updateStatistics(ScanStatistics stats) {
+
+        pieDataset.clear();
+        tableModel.setRowCount(0);
+
+        List<Map.Entry<String, Integer>> entries =
+            new ArrayList<>(stats.getExtensionCounts().entrySet());
+
+        // Urutkan dari jumlah file terbanyak.
+        entries.sort((a, b) -> {
+            int byCount = Integer.compare(b.getValue(), a.getValue());
+            return byCount != 0 ? byCount : a.getKey().compareTo(b.getKey());
+        });
+
+        int total = stats.getTotalFiles();
+        int other = 0;
+
+        for (int i = 0; i < entries.size(); i++) {
+
+            Map.Entry<String, Integer> entry = entries.get(i);
+            String label = displayName(entry.getKey());
+            int count = entry.getValue();
+
+            if (i < MAX_PIE_SLICES) {
+                pieDataset.setValue(label, count);
+            } else {
+                other += count;
+            }
+
+            long size = stats.getExtensionSizes().get(entry.getKey());
+
+            tableModel.addRow(new Object[] {
+                label,
+                count,
+                FormatUtil.formatSize(size),
+                String.format("%.1f%%", count * 100.0 / total)
+            });
+        }
+
+        if (other > 0) {
+            pieDataset.setValue("Lainnya", other);
+        }
+    }
+
+    // ".jpg" -> "JPG"
+    private String displayName(String extension) {
+        return extension.startsWith(".")
+            ? extension.substring(1).toUpperCase()
+            : extension;
+    }
+
+    // ---------- Pemilihan folder ----------
+
     private void pilihFolder() {
 
         JFileChooser chooser = new JFileChooser();
@@ -144,7 +350,8 @@ public class DashboardPanel extends JPanel {
         }
     }
 
-    // Memulai pemindaian
+    // ---------- Proses scan ----------
+
     private void mulaiScan() {
 
         if (selectedFolder == null) {
@@ -157,145 +364,211 @@ public class DashboardPanel extends JPanel {
             return;
         }
 
-        String metode = getSelectedMethod();
+        final File folderToScan = selectedFolder;
+        final boolean parallel = getSelectedMethod().equals("Parallel");
+        final String methodName = parallel ? "Parallel" : "Serial";
+        final int threads = parallel
+            ? Runtime.getRuntime().availableProcessors()
+            : 1;
 
-        if (metode.equals("Serial")) {
-            scanImageSerial();
-        } else {
-            scanImageParallel();
+        setScanning(true);
+
+        SwingWorker<ScanOutcome, String> worker =
+            new SwingWorker<ScanOutcome, String>() {
+
+            @Override
+            protected ScanOutcome doInBackground() throws Exception {
+
+                ScanOutcome outcome = new ScanOutcome();
+
+                // Tahap 1: scan direktori (rekursif)
+                publish("Memindai isi folder...");
+                long t = System.nanoTime();
+
+                List<FileMetadata> files = parallel
+                    ? new DirectoryScannerParallel(threads)
+                        .scanDirectory(folderToScan)
+                    : new DirectoryScannerSerial()
+                        .scanDirectory(folderToScan);
+
+                outcome.scanMillis = elapsedMillis(t);
+                outcome.statistics = new ScanStatistics(files);
+
+                // Tahap 2: deteksi file duplikat
+                publish("Mencari file duplikat...");
+                t = System.nanoTime();
+
+                outcome.duplicates = parallel
+                    ? new DuplicateDetectorParallel(threads)
+                        .findDuplicates(files)
+                    : new DuplicateDetectorSerial()
+                        .findDuplicates(files);
+
+                outcome.duplicateMillis = elapsedMillis(t);
+
+                // Tahap 3: deteksi gambar mirip (dari hasil scan)
+                publish("Menganalisis kemiripan gambar...");
+                t = System.nanoTime();
+
+                List<File> imageFiles = new ArrayList<>();
+
+                for (FileMetadata metadata : files) {
+                    if (metadata.isImage()) {
+                        imageFiles.add(metadata.getFile());
+                    }
+                }
+
+                outcome.images = parallel
+                    ? new ImageSimilarParallel().scanFiles(imageFiles)
+                    : new ImageSimilarSerial().scanFiles(imageFiles);
+
+                outcome.imageMillis = elapsedMillis(t);
+
+                return outcome;
+            }
+
+            @Override
+            protected void process(List<String> chunks) {
+                setStatus(chunks.get(chunks.size() - 1));
+            }
+
+            @Override
+            protected void done() {
+
+                try {
+                    ScanOutcome outcome = get();
+                    showOutcome(outcome, methodName, threads);
+
+                } catch (InterruptedException e) {
+
+                    Thread.currentThread().interrupt();
+                    setStatus("Pemindaian terganggu.");
+
+                    JOptionPane.showMessageDialog(
+                        DashboardPanel.this,
+                        "Pemindaian terganggu.",
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE
+                    );
+
+                } catch (ExecutionException e) {
+
+                    Throwable cause = e.getCause();
+                    String message = cause != null
+                        ? cause.getMessage()
+                        : e.getMessage();
+
+                    setStatus("Pemindaian gagal.");
+
+                    JOptionPane.showMessageDialog(
+                        DashboardPanel.this,
+                        "Gagal melakukan pemindaian:\n" + message,
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE
+                    );
+
+                } finally {
+                    setScanning(false);
+                }
+            }
+        };
+
+        worker.execute();
+    }
+
+    private void showOutcome(
+            ScanOutcome outcome, String methodName, int threads) {
+
+        ScanStatistics stats = outcome.statistics;
+
+        // Kartu statistik
+        valueTotalFiles.setText(String.valueOf(stats.getTotalFiles()));
+        subTotalFiles.setText(
+            stats.getTotalImages() + " gambar, "
+            + stats.getTotalDocuments() + " dokumen"
+        );
+
+        valueTotalSize.setText(
+            FormatUtil.formatSize(stats.getTotalSizeBytes())
+        );
+        subTotalSize.setText(
+            stats.getExtensionCounts().size() + " tipe file"
+        );
+
+        int duplicateFiles = 0;
+        long wasted = 0;
+
+        for (List<FileMetadata> group : outcome.duplicates) {
+            duplicateFiles += group.size();
+            wasted += group.get(0).getSizeBytes() * (group.size() - 1);
         }
+
+        valueDuplicates.setText(String.valueOf(outcome.duplicates.size()));
+        subDuplicates.setText(
+            duplicateFiles + " file, hemat "
+            + FormatUtil.formatSize(wasted)
+        );
+
+        int similarGroups = outcome.images.getSimilarGroups().size();
+        int similarFiles = 0;
+
+        for (List<?> group : outcome.images.getSimilarGroups()) {
+            similarFiles += group.size();
+        }
+
+        valueSimilar.setText(String.valueOf(similarGroups));
+        subSimilar.setText(similarFiles + " gambar");
+
+        // Pie chart + tabel
+        updateStatistics(stats);
+
+        // Kirim hasil ke tab lain
+        duplicatePanel.setResult(
+            outcome.duplicates, methodName, threads,
+            outcome.duplicateMillis
+        );
+        similarPanel.setScanResult(outcome.images, methodName);
+
+        long total = outcome.scanMillis
+            + outcome.duplicateMillis
+            + outcome.imageMillis;
+
+        setStatus(
+            "Selesai  |  Metode: " + methodName
+            + (methodName.equals("Parallel")
+                ? " (" + threads + " thread)"
+                : "")
+            + "  |  Scan: " + outcome.scanMillis + " ms"
+            + "  |  Duplikat: " + outcome.duplicateMillis + " ms"
+            + "  |  Gambar: " + outcome.imageMillis + " ms"
+            + "  |  Total: " + total + " ms"
+        );
     }
 
-    // Proses Image Similar Parallel
-    private void scanImageParallel() {
-
-        btnMulaiScan.setEnabled(false);
-        btnScan.setEnabled(false);
-        comboMetode.setEnabled(false);
-        btnMulaiScan.setText("MEMINDAI...");
-
-        File folderToScan = selectedFolder;
-
-        SwingWorker<ScanResult, Void> worker =
-            new SwingWorker<ScanResult, Void>() {
-
-            @Override
-            protected ScanResult doInBackground() throws Exception {
-                ImageSimilarParallel detector = new ImageSimilarParallel();
-                return detector.scanFolder(folderToScan);
-            }
-
-            @Override
-            protected void done() {
-
-                try {
-                    ScanResult result = get();
-
-                    // Kirim hasil parallel ke halaman File Similar
-                    similarPanel.setScanResult(result, "Parallel");
-
-                    // Pindah otomatis ke tab File Similar
-                    tabbedPane.setSelectedComponent(similarPanel);
-
-                } catch (InterruptedException e) {
-
-                    Thread.currentThread().interrupt();
-
-                    JOptionPane.showMessageDialog(
-                        DashboardPanel.this,
-                        "Pemindaian terganggu.",
-                        "Error",
-                        JOptionPane.ERROR_MESSAGE
-                    );
-
-                } catch (ExecutionException e) {
-
-                    Throwable cause = e.getCause();
-
-                    JOptionPane.showMessageDialog(
-                        DashboardPanel.this,
-                        "Gagal melakukan pemindaian:\n"
-                        + (cause != null ? cause.getMessage() : e.getMessage()),
-                        "Error",
-                        JOptionPane.ERROR_MESSAGE
-                    );
-
-                } finally {
-                    btnMulaiScan.setEnabled(true);
-                    btnScan.setEnabled(true);
-                    comboMetode.setEnabled(true);
-                    btnMulaiScan.setText("MULAI SCAN");
-                }
-            }
-        };
-
-        worker.execute();
+    // Dipanggil saat pengguna menghapus file dari tab lain.
+    public void markStale() {
+        statusLabel.setText(
+            lastStatus
+            + "   |  PERHATIAN: ada file yang dihapus, scan ulang untuk "
+            + "memperbarui statistik."
+        );
     }
 
-    // Proses Image Similar Serial
-    private void scanImageSerial() {
+    private void setStatus(String text) {
+        lastStatus = text;
+        statusLabel.setText(text);
+    }
 
-        btnMulaiScan.setEnabled(false);
-        btnScan.setEnabled(false);
-        comboMetode.setEnabled(false);
-        btnMulaiScan.setText("MEMINDAI...");
+    private void setScanning(boolean scanning) {
+        btnMulaiScan.setEnabled(!scanning);
+        btnScan.setEnabled(!scanning);
+        comboMetode.setEnabled(!scanning);
+        btnMulaiScan.setText(scanning ? "MEMINDAI..." : "MULAI SCAN");
+        progressBar.setVisible(scanning);
+    }
 
-        File folderToScan = selectedFolder;
-
-        SwingWorker<ScanResult, Void> worker =
-            new SwingWorker<ScanResult, Void>() {
-
-            @Override
-            protected ScanResult doInBackground() {
-                ImageSimilarSerial detector = new ImageSimilarSerial();
-                return detector.scanFolder(folderToScan);
-            }
-
-            @Override
-            protected void done() {
-
-                try {
-                    ScanResult result = get();
-
-                    // Kirim hasil ke halaman File Similar
-                    similarPanel.setScanResult(result, "Serial");
-
-                    // Pindah otomatis ke tab File Similar
-                    tabbedPane.setSelectedComponent(similarPanel);
-
-                } catch (InterruptedException e) {
-
-                    Thread.currentThread().interrupt();
-
-                    JOptionPane.showMessageDialog(
-                        DashboardPanel.this,
-                        "Pemindaian terganggu.",
-                        "Error",
-                        JOptionPane.ERROR_MESSAGE
-                    );
-
-                } catch (ExecutionException e) {
-
-                    Throwable cause = e.getCause();
-
-                    JOptionPane.showMessageDialog(
-                        DashboardPanel.this,
-                        "Gagal melakukan pemindaian:\n"
-                        + (cause != null ? cause.getMessage() : e.getMessage()),
-                        "Error",
-                        JOptionPane.ERROR_MESSAGE
-                    );
-
-                } finally {
-                    btnMulaiScan.setEnabled(true);
-                    btnScan.setEnabled(true);
-                    comboMetode.setEnabled(true);
-                    btnMulaiScan.setText("MULAI SCAN");
-                }
-            }
-        };
-
-        worker.execute();
+    private static long elapsedMillis(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000;
     }
 
     public String getSelectedMethod() {
@@ -306,7 +579,8 @@ public class DashboardPanel extends JPanel {
         return selectedFolder;
     }
 
-    private JPanel createStatCard(String title, String value) {
+    private JPanel createStatCard(
+            String title, JLabel valueLabel, JLabel subLabel) {
 
         JPanel card = new JPanel();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
@@ -314,7 +588,7 @@ public class DashboardPanel extends JPanel {
         card.setBorder(
             BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(Color.LIGHT_GRAY),
-                new EmptyBorder(15, 15, 15, 15)
+                new EmptyBorder(12, 15, 12, 15)
             )
         );
 
@@ -323,15 +597,31 @@ public class DashboardPanel extends JPanel {
             new Font("Segoe UI", Font.PLAIN, 14)
         );
 
-        JLabel valueLabel = new JLabel(value);
         valueLabel.setFont(
-            new Font("Segoe UI", Font.BOLD, 28)
+            new Font("Segoe UI", Font.BOLD, 26)
         );
 
+        subLabel.setFont(
+            new Font("Segoe UI", Font.PLAIN, 12)
+        );
+        subLabel.setForeground(Color.GRAY);
+
         card.add(titleLabel);
-        card.add(Box.createVerticalStrut(10));
+        card.add(Box.createVerticalStrut(6));
         card.add(valueLabel);
+        card.add(Box.createVerticalStrut(4));
+        card.add(subLabel);
 
         return card;
+    }
+
+    // Menampung seluruh hasil satu kali proses scan.
+    private static class ScanOutcome {
+        ScanStatistics statistics;
+        List<List<FileMetadata>> duplicates;
+        ScanResult images;
+        long scanMillis;
+        long duplicateMillis;
+        long imageMillis;
     }
 }
