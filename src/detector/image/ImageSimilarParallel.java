@@ -56,7 +56,8 @@ public class ImageSimilarParallel {
             }
         }
 
-        // 2. Bagi proses perbandingan pasangan gambar ke beberapa Thread.
+        // 2. Hitung seluruh pasangan gambar yang perlu dibandingkan.
+        long totalPairs = (long) images.size() * (images.size() - 1) / 2;
         int compareThreadCount = MAX_THREAD;
         List<int[]> similarPairs = new ArrayList<>();
 
@@ -64,9 +65,10 @@ public class ImageSimilarParallel {
             ImageCompare[] compareWorkers =
                     new ImageCompare[compareThreadCount];
 
+            // Bagi nomor pasangan secara merata ke setiap Thread.
             for (int i = 0; i < compareThreadCount; i++) {
-                int from = i * images.size() / compareThreadCount;
-                int to = (i + 1) * images.size() / compareThreadCount;
+                long from = i * totalPairs / compareThreadCount;
+                long to = (i + 1) * totalPairs / compareThreadCount;
 
                 compareWorkers[i] = new ImageCompare(
                         images, from, to, SIMILARITY_LIMIT);
@@ -117,17 +119,17 @@ public class ImageSimilarParallel {
             List<ImageData> group = new ArrayList<>();
             Queue<Integer> queue = new LinkedList<>();
 
-            queue.offer(i); // Masukkan gambar pertama ke antrean.
-            alreadyChecked[i] = true; // Tandai agar tidak diproses dua kali.
+            queue.offer(i);
+            alreadyChecked[i] = true;
 
             while (!queue.isEmpty()) {
-                int current = queue.poll(); // Ambil gambar paling depan.
-                group.add(images.get(current)); // Masukkan ke kelompok.
+                int current = queue.poll();
+                group.add(images.get(current));
 
                 for (int connectedImage : imageLinks.get(current)) {
                     if (!alreadyChecked[connectedImage]) {
-                        alreadyChecked[connectedImage] = true; // Tandai sudah ditemukan.
-                        queue.offer(connectedImage); // Periksa nanti.
+                        alreadyChecked[connectedImage] = true;
+                        queue.offer(connectedImage);
                     }
                 }
             }
