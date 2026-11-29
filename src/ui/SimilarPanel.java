@@ -37,21 +37,21 @@ public class SimilarPanel extends JPanel {
         setLayout(new BorderLayout(15, 15));
         setBorder(new EmptyBorder(25, 30, 25, 30));
 
-        JLabel title = new JLabel("File Similar");
+        JLabel title = new JLabel("Similar Image");
         title.setFont(new Font("Segoe UI", Font.BOLD, 26));
 
         JLabel description = new JLabel(
-            "Daftar kelompok gambar yang memiliki kemiripan."
+            "Beberapa image yang terlihat similar."
         );
         description.setFont(new Font("Segoe UI", Font.PLAIN, 14));
 
-        summaryLabel = new JLabel("Belum ada hasil pemindaian.");
+        summaryLabel = new JLabel("Belum ada image yang di-scan.");
         summaryLabel.setFont(new Font("Segoe UI", Font.PLAIN, 13));
 
-        btnClearSelection = new JButton("Batal Pilih");
+        btnClearSelection = new JButton("Clear Selection");
         btnClearSelection.addActionListener(e -> clearSelection());
 
-        btnDelete = new JButton("Hapus Terpilih");
+        btnDelete = new JButton("Delete");
         btnDelete.addActionListener(e -> deleteSelected());
 
         selectionLabel = new JLabel("Dipilih: 0 gambar");
@@ -124,8 +124,8 @@ public class SimilarPanel extends JPanel {
         checkBoxes.clear();
 
         if (lastResult == null) {
-            summaryLabel.setText("Belum ada hasil pemindaian.");
-            showEmptyMessage("Belum ada hasil pemindaian.");
+            summaryLabel.setText("Belum ada image yang di-scan.");
+            showEmptyMessage("Belum ada hasil.");
 
         } else {
             String text =
@@ -146,7 +146,7 @@ public class SimilarPanel extends JPanel {
             summaryLabel.setText(text);
 
             if (groups.isEmpty()) {
-                showEmptyMessage("Tidak ditemukan gambar yang serupa.");
+                showEmptyMessage("Tidak ditemukan image yang similar.");
             } else {
                 for (int i = 0; i < groups.size(); i++) {
                     resultsPanel.add(createGroupPanel(i + 1, groups.get(i)));

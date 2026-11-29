@@ -45,8 +45,8 @@ public class Main extends JFrame {
 
         // Menambahkan halaman ke navigasi
         tabbedPane.addTab("Dashboard", dashboard);
-        tabbedPane.addTab("File Duplikat", duplicate);
-        tabbedPane.addTab("File Similar", similar);
+        tabbedPane.addTab("Duplicate Files", duplicate);
+        tabbedPane.addTab("Similar Images", similar);
 
         add(tabbedPane, BorderLayout.CENTER);
     }
