@@ -12,6 +12,10 @@ import java.util.Map;
 
 public class ImageSimilarParallel {
 
+    // Pengaturan jumlah Thread
+    private static final int PHASH_THREAD = 8;
+    private static final int COMPARE_THREAD = 8;
+
     private static final int SIMILARITY_LIMIT = 15;
 
     // Hanya membaca gambar di level folder yang dipilih (tidak rekursif).
@@ -34,8 +38,9 @@ public class ImageSimilarParallel {
             );
         }
 
-        int threadCount = Math.min(
-                Runtime.getRuntime().availableProcessors(),
+        // Jumlah Thread untuk menghitung pHash.
+        int hashThreadCount = Math.min(
+                PHASH_THREAD,
                 imageFiles.size()
         );
 
@@ -44,15 +49,15 @@ public class ImageSimilarParallel {
                 new ImageData[imageFiles.size()];
 
         HashWorker[] hashWorkers =
-                new HashWorker[threadCount];
+                new HashWorker[hashThreadCount];
 
-        for (int i = 0; i < threadCount; i++) {
+        for (int i = 0; i < hashThreadCount; i++) {
 
             int from =
-                    i * imageFiles.size() / threadCount;
+                    i * imageFiles.size() / hashThreadCount;
 
             int to =
-                    (i + 1) * imageFiles.size() / threadCount;
+                    (i + 1) * imageFiles.size() / hashThreadCount;
 
             hashWorkers[i] = new HashWorker(
                     imageFiles, data, from, to
@@ -73,9 +78,15 @@ public class ImageSimilarParallel {
             }
         }
 
+        // Jumlah Thread untuk membandingkan gambar.
+        int compareThreadCount = Math.min(
+                COMPARE_THREAD,
+                Math.max(0, images.size() - 1)
+        );
+
         // Tahap 2: Membandingkan gambar secara paralel.
         List<List<ImageData>> groups =
-                buildSimilarGroups(images, threadCount);
+                buildSimilarGroups(images, compareThreadCount);
 
         long elapsed =
                 (System.nanoTime() - startTime) / 1_000_000;
@@ -83,7 +94,7 @@ public class ImageSimilarParallel {
         return new ScanResult(
                 imageFiles.size(),
                 images.size(),
-                threadCount,
+                Math.max(hashThreadCount, compareThreadCount),
                 elapsed,
                 groups
         );
@@ -212,4 +223,3 @@ public class ImageSimilarParallel {
         }
     }
 }
-
