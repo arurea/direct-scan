@@ -1,10 +1,9 @@
 package src.detector.image;
 
-import src.model.ImageData;
-import src.detector.ImageHash;
-
 import java.util.ArrayList;
 import java.util.List;
+import src.detector.ImageHash;
+import src.model.ImageData;
 
 public class ImageCompare extends Thread {
 
@@ -31,6 +30,8 @@ public class ImageCompare extends Thread {
     @Override
     public void run() {
 
+        System.out.println(Thread.currentThread().getName() + " mulai membandingkan gambar.");
+
         for (int i = start; i < end; i++) {
 
             long firstHash =
@@ -51,6 +52,9 @@ public class ImageCompare extends Thread {
                 }
             }
         }
+
+        System.out.println(Thread.currentThread().getName() + " selesai membandingkan gambar.");
+        
     }
 
     public List<int[]> getSimilarPairs() {

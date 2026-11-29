@@ -11,7 +11,6 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import src.model.FileMetadata;
 
 /**
@@ -113,6 +112,8 @@ public class DirectoryScannerParallel {
 
         @Override
         public void run() {
+
+            System.out.println(Thread.currentThread().getName() + " mulai melakukan scanning folder.");
 
             while (true) {
 

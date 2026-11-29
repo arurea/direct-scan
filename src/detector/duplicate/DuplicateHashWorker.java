@@ -8,7 +8,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import src.model.FileMetadata;
 
 /**
@@ -38,6 +37,8 @@ public class DuplicateHashWorker extends Thread {
 
     @Override
     public void run() {
+
+        System.out.println(Thread.currentThread().getName() + " mulai menghitung hash file duplikat.");
 
         while (true) {
 

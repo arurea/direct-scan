@@ -1,12 +1,11 @@
 package src.detector.image;
 
-import src.model.ImageData;
-import src.detector.ImageHash;
-
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.List;
 import javax.imageio.ImageIO;
+import src.detector.ImageHash;
+import src.model.ImageData;
 
 public class HashWorker extends Thread {
 
@@ -30,6 +29,8 @@ public class HashWorker extends Thread {
     @Override
     public void run() {
 
+        System.out.println(Thread.currentThread().getName() + " mulai menghitung pHash.");
+
         for (int i = start; i < end; i++) {
 
             File file = files.get(i);
@@ -52,5 +53,8 @@ public class HashWorker extends Thread {
                 );
             }
         }
+
+        System.out.println(Thread.currentThread().getName() + " selesai menghitung pHash.");
+
     }
 }
