@@ -82,7 +82,7 @@ public class DashboardPanel extends JPanel {
         title.setFont(new Font("Segoe UI", Font.BOLD, 26));
 
         JLabel subtitle = new JLabel(
-            "Pindai dan temukan file duplikat serta gambar serupa."
+            "Scan direktorimu, ketahui detailnya dan temukan file duplikat serta gambar yang terlihat sama:)"
         );
 
         subtitle.setFont(new Font("Segoe UI", Font.PLAIN, 14));
@@ -103,7 +103,7 @@ public class DashboardPanel extends JPanel {
         );
 
         // Informasi folder
-        labelFolder = new JLabel("Belum ada folder dipilih");
+        labelFolder = new JLabel("Belum ada folder yang kamu pilih, mohon pilih folder yang ingin di-scan");
         labelFolder.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         folderPanel.add(labelFolder, BorderLayout.NORTH);
 
@@ -158,9 +158,9 @@ public class DashboardPanel extends JPanel {
         statistics.add(createStatCard(
             "Total Ukuran", valueTotalSize, subTotalSize));
         statistics.add(createStatCard(
-            "Kelompok Duplikat", valueDuplicates, subDuplicates));
+            "Hasil Scan Duplicate Files", valueDuplicates, subDuplicates));
         statistics.add(createStatCard(
-            "Kelompok Gambar Serupa", valueSimilar, subSimilar));
+            "Hasil Scan Similar Images", valueSimilar, subSimilar));
 
         folderPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
         statistics.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -203,7 +203,7 @@ public class DashboardPanel extends JPanel {
     private JPanel createChartPanel() {
 
         JFreeChart chart = ChartFactory.createPieChart(
-            "Distribusi Berdasarkan Ukuran File", pieDataset, true, true, false
+            "Distribusi Direktori Berdasarkan Ukuran File", pieDataset, true, true, false
         );
 
         chart.getTitle().setFont(new Font("Segoe UI", Font.BOLD, 15));
@@ -457,7 +457,7 @@ public class DashboardPanel extends JPanel {
             selectedFolder = chooser.getSelectedFile();
 
             labelFolder.setText(
-                "Folder dipilih: " + selectedFolder.getAbsolutePath()
+                "Folder yang sedang dipilih: " + selectedFolder.getAbsolutePath()
             );
 
             labelFolder.setToolTipText(
@@ -621,7 +621,7 @@ public class DashboardPanel extends JPanel {
 
         valueDuplicates.setText(String.valueOf(outcome.duplicates.size()));
         subDuplicates.setText(
-            duplicateFiles + " file, hemat "
+            duplicateFiles + " file, dengan ukuran "
             + FormatUtil.formatSize(wasted)
         );
 
@@ -650,14 +650,14 @@ public class DashboardPanel extends JPanel {
             + outcome.imageMillis;
 
         setStatus(
-            "Selesai  |  Metode: " + methodName
+            "Selesai  |  Metode yang digunakan: " + methodName
             + (methodName.equals("Parallel")
                 ? " (" + threads + " thread)"
                 : "")
-            + "  |  Scan: " + outcome.scanMillis + " ms"
-            + "  |  Duplikat: " + outcome.duplicateMillis + " ms"
-            + "  |  Gambar: " + outcome.imageMillis + " ms"
-            + "  |  Total: " + total + " ms"
+            + "  |  Waktu Scan: " + outcome.scanMillis + " ms"
+            + "  |  Waktu cek duplikasi file: " + outcome.duplicateMillis + " ms"
+            + "  |  Waktu cek similarity (image): " + outcome.imageMillis + " ms"
+            + "  |  Total waktu proses: " + total + " ms"
         );
     }
 
@@ -665,8 +665,8 @@ public class DashboardPanel extends JPanel {
     public void markStale() {
         statusLabel.setText(
             lastStatus
-            + "   |  PERHATIAN: ada file yang dihapus, scan ulang untuk "
-            + "memperbarui statistik."
+            + "   |  DISCLAIMER: ada file yang telah dihapus, scan ulang untuk "
+            + "mengupdate statistik."
         );
     }
 
@@ -679,7 +679,7 @@ public class DashboardPanel extends JPanel {
         btnMulaiScan.setEnabled(!scanning);
         btnScan.setEnabled(!scanning);
         comboMetode.setEnabled(!scanning);
-        btnMulaiScan.setText(scanning ? "MEMINDAI..." : "Scan");
+        btnMulaiScan.setText(scanning ? "SCANNING..." : "Scan");
         progressBar.setVisible(scanning);
     }
 
